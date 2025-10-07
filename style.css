@@ -1,0 +1,36 @@
+html,
+body {
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    image-rendering: pixelated;
+    height: 100vh;
+    background: #222;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #222;
+}
+
+canvas {
+    width: 1024px;
+    height: 768px;
+    max-width: 1024px;
+    max-height: 768px;
+    background: #333;
+    border: 2px solid #555;
+    display: block;
+
+    /* Ensure pixel-perfect rendering across all browsers */
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+
+    /* Prevent blur on high-DPI displays */
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: unset;
+}
