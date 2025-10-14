@@ -18,6 +18,8 @@ import { PauseMenu } from './src/objects/PauseMenu.class.js';
 import { GameOverMenu } from './src/objects/GameOverMenu.class.js';
 import { ScoreUI } from './src/objects/ScoreUI.class.js';
 import { highscoreManager } from './src/HighscoreManager.class.js';
+import './src/MobileSupport.class.js'; // Initialize mobile support
+import './src/MobileUI.class.js'; // Initialize mobile UI utilities
 import { resources } from './src/Resource.class.js';
 import { soundManager } from './src/SoundManager.class.js';
 import { Sprite } from './src/Sprite.class.js';
@@ -73,33 +75,62 @@ function drawCanvasCenter() {
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// Get device pixel ratio for sharp rendering on all displays
-const dpi = window.devicePixelRatio || 1;
+// Dynamic canvas setup function for responsive design
+function setupCanvas() {
+    // Get device pixel ratio for sharp rendering on all displays
+    const dpi = window.devicePixelRatio || 1;
 
-// Set actual canvas size (in CSS pixels)
-const canvasWidth = 1024; // Your desired canvas width
-const canvasHeight = 768; // Your desired canvas height
+    // Check if mobile device
+    const isMobile =
+        window.innerWidth <= 1024 ||
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-// Set the CSS size (what the user sees)
-canvas.style.width = canvasWidth + 'px';
-canvas.style.height = canvasHeight + 'px';
+    let canvasWidth, canvasHeight;
 
-// Set the actual canvas size (accounting for device pixel ratio)
-canvas.width = canvasWidth * dpi;
-canvas.height = canvasHeight * dpi;
+    if (isMobile) {
+        // Mobile: Use full viewport
+        canvasWidth = window.innerWidth;
+        canvasHeight = window.innerHeight;
 
-// Scale the context to match the device pixel ratio
-ctx.scale(dpi, dpi);
+        // Set CSS size to match viewport
+        canvas.style.width = canvasWidth + 'px';
+        canvas.style.height = canvasHeight + 'px';
+    } else {
+        // Desktop: Use fixed size
+        canvasWidth = 1024;
+        canvasHeight = 768;
 
-// Disable image smoothing for pixel-perfect rendering
-ctx.imageSmoothingEnabled = false;
-ctx.webkitImageSmoothingEnabled = false;
-ctx.mozImageSmoothingEnabled = false;
-ctx.msImageSmoothingEnabled = false;
+        // Set CSS size
+        canvas.style.width = canvasWidth + 'px';
+        canvas.style.height = canvasHeight + 'px';
+    }
 
-// Additional sharpness settings
-ctx.imageSmoothingQuality = 'high';
-ctx.textRenderingOptimization = 'optimizeSpeed';
+    // Set the actual canvas size (accounting for device pixel ratio)
+    canvas.width = canvasWidth * dpi;
+    canvas.height = canvasHeight * dpi;
+
+    // Scale the context to match the device pixel ratio
+    ctx.scale(dpi, dpi);
+
+    // Disable image smoothing for pixel-perfect rendering
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+    ctx.mozImageSmoothingEnabled = false;
+    ctx.msImageSmoothingEnabled = false;
+
+    // Additional sharpness settings
+    ctx.imageSmoothingQuality = 'high';
+    ctx.textRenderingOptimization = 'optimizeSpeed';
+}
+
+// Setup canvas initially
+setupCanvas();
+
+// Re-setup canvas on orientation change or resize
+window.addEventListener('resize', setupCanvas);
+window.addEventListener('orientationchange', () => {
+    setTimeout(setupCanvas, 100); // Small delay for orientation change
+});
 
 // Define constants (may get moved to separate file).
 
@@ -213,6 +244,11 @@ events.on('GAME_PAUSE_STATE', null, (pauseState) => {
 
 // Root level update loop.
 const update = (deltaTime) => {
+    // Always update input to manage touch controls visibility
+    if (mainScene.input) {
+        mainScene.input.update();
+    }
+
     // Only update game logic when gameplay is active (not paused, not in menu, not game over)
     if (gameState.isGameplayActive()) {
         mainScene.stepEntry(deltaTime, mainScene);
@@ -282,14 +318,45 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-// Add mouse click event handling
+// Add mouse click and touch event handling
 canvas.addEventListener('click', (event) => {
     const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+
+    // Get visual coordinates
+    const visualX = event.clientX - rect.left;
+    const visualY = event.clientY - rect.top;
+
+    // Scale to logical canvas coordinates
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
+    const x = visualX * scaleX;
+    const y = visualY * scaleY;
 
     // Emit mouse click event for UI components
     events.emit('MOUSE_CLICK', { x, y });
+});
+
+canvas.addEventListener('touchend', (event) => {
+    event.preventDefault(); // Prevent double-firing with click
+    if (event.changedTouches && event.changedTouches.length > 0) {
+        const touch = event.changedTouches[0];
+        const rect = canvas.getBoundingClientRect();
+
+        // Get visual coordinates
+        const visualX = touch.clientX - rect.left;
+        const visualY = touch.clientY - rect.top;
+
+        // Scale to logical canvas coordinates
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        const x = visualX * scaleX;
+        const y = visualY * scaleY;
+
+        // Emit the same event for touch
+        events.emit('MOUSE_CLICK', { x, y });
+    }
 });
 
 // Start the game loop (will show start menu first)

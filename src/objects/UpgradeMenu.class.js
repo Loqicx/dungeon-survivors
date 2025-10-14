@@ -121,27 +121,20 @@ export class UpgradeMenu extends GameObject {
     }
 
     setupMouseControls() {
-        // Mouse click handler
-        document.addEventListener('click', (e) => {
+        // Listen to centralized canvas events instead of document events
+        events.on('MOUSE_CLICK', this, (clickData) => {
             if (!this.isVisible) return;
 
-            const canvas = document.querySelector('canvas');
-            if (!canvas) return;
-
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const mouseX = (e.clientX - rect.left) * scaleX;
-            const mouseY = (e.clientY - rect.top) * scaleY;
+            const { x, y } = clickData;
 
             // Check if click is on any upgrade card
-            const cardIndex = this.getCardIndexFromMousePosition(mouseX, mouseY);
+            const cardIndex = this.getCardIndexFromMousePosition(x, y);
             if (cardIndex !== -1) {
                 this.selectUpgrade(cardIndex);
             }
         });
 
-        // Mouse move handler for hover effects
+        // Mouse move handler for hover effects (keep document listener for smooth hover)
         document.addEventListener('mousemove', (e) => {
             if (!this.isVisible) return;
 

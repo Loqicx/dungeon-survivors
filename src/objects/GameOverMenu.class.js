@@ -11,8 +11,8 @@ export class GameOverMenu extends GameObject {
         this.isVisible = false;
         this.gameOverData = null;
         this.restartButton = {
-            x: 512,
-            y: 600,
+            x: 0, // Will be dynamically set to canvas center
+            y: 0, // Will be dynamically set
             width: 200,
             height: 50,
             text: 'Restart Game',
@@ -91,39 +91,41 @@ export class GameOverMenu extends GameObject {
             ctx.fillText('🏆 NEW HIGHSCORE! 🏆', centerX, centerY - 100);
         }
 
-        // Current session stats
+        // Current session stats - CENTER ALIGNED
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '20px Arial';
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'center'; // Always center aligned
 
-        const statsX = centerX - 150;
         let statsY = centerY - 50;
 
-        ctx.fillText(`Final Score: ${this.gameOverData.currentSession.score}`, statsX, statsY);
+        ctx.fillText(`Final Score: ${this.gameOverData.currentSession.score}`, centerX, statsY);
         statsY += 30;
-        ctx.fillText(`Level Reached: ${this.gameOverData.currentSession.level}`, statsX, statsY);
+        ctx.fillText(`Level Reached: ${this.gameOverData.currentSession.level}`, centerX, statsY);
         statsY += 30;
-        ctx.fillText(`Enemies Killed: ${this.gameOverData.currentSession.enemiesKilled}`, statsX, statsY);
+        ctx.fillText(`Enemies Killed: ${this.gameOverData.currentSession.enemiesKilled}`, centerX, statsY);
         statsY += 30;
         ctx.fillText(
             `Survival Time: ${highscoreManager.formatTime(this.gameOverData.currentSession.survivalTime)}`,
-            statsX,
+            centerX,
             statsY
         );
 
-        // Highscore comparison
+        // Highscore comparison - CENTER ALIGNED
         if (!this.gameOverData.isNewHighscore) {
             ctx.fillStyle = '#CCCCCC';
-            ctx.font = '16px Arial';
+            ctx.font = '18px Arial';
+            ctx.textAlign = 'center'; // Always center aligned
             statsY += 50;
-            ctx.fillText('Current Highscore:', statsX, statsY);
+            ctx.fillText('Current Highscore:', centerX, statsY);
+            statsY += 30;
+            ctx.fillText(`Score: ${this.gameOverData.currentHighscore.score}`, centerX, statsY);
             statsY += 25;
-            ctx.fillText(`Score: ${this.gameOverData.currentHighscore.score}`, statsX + 20, statsY);
-            statsY += 25;
-            ctx.fillText(`Level: ${this.gameOverData.currentHighscore.level}`, statsX + 20, statsY);
+            ctx.fillText(`Level: ${this.gameOverData.currentHighscore.level}`, centerX, statsY);
         }
 
-        // Restart button
+        // Restart button - CENTER ALIGNED
+        this.restartButton.x = centerX;
+        this.restartButton.y = centerY + 150;
         this.drawButton(ctx, this.restartButton);
 
         // Restore context

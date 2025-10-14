@@ -3,11 +3,41 @@
     <head>
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Vite App</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+        <title>Dungeon Survivors TD</title>
     </head>
     <body>
-        <canvas id="gameCanvas" width="1024" height="768"></canvas>
+        <!-- Orientation Warning for Mobile -->
+        <div id="orientationWarning" class="orientation-warning">
+            <div class="warning-content">
+                <h2>📱 Turn your Device</h2>
+                <p>Please rotate your device to landscape mode to play</p>
+                <div class="rotate-icon">🔄</div>
+            </div>
+        </div>
+
+        <!-- Game Container -->
+        <div id="gameContainer" class="game-container">
+            <canvas id="gameCanvas" width="1024" height="768"></canvas>
+
+            <!-- Mobile Touch Controls -->
+            <div id="mobileControls" class="mobile-controls">
+                <!-- Movement Joystick -->
+                <div class="joystick-container" id="joystickContainer">
+                    <div class="joystick-base">
+                        <div class="joystick-knob" id="joystickKnob"></div>
+                    </div>
+                    <div class="joystick-label">Move</div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button class="action-btn pause-btn" id="pauseBtn">⏸️</button>
+                    <button class="action-btn menu-btn" id="menuBtn">📋</button>
+                </div>
+            </div>
+        </div>
+
         <script type="module" src="./main.js"></script>
     </body>
 </html>

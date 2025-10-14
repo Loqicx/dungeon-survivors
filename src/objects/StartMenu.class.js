@@ -16,7 +16,7 @@ export class StartMenu extends GameObject {
 
         // Listen for input
         document.addEventListener('keydown', this.handleKeyPress.bind(this));
-        document.addEventListener('click', this.handleClick.bind(this));
+        events.on('MOUSE_CLICK', this, this.handleMouseClick.bind(this));
 
         this.mousePos = { x: 0, y: 0 };
         document.addEventListener('mousemove', (e) => {
@@ -48,26 +48,41 @@ export class StartMenu extends GameObject {
         }
     }
 
-    handleClick(event) {
+    handleMouseClick(event) {
         if (!this.isVisible) return;
 
-        const canvas = document.querySelector('canvas');
-        const rect = canvas.getBoundingClientRect();
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
+        const x = event.x;
+        const y = event.y;
 
-        // Check if click is on menu options
+        // Check if click/touch is on menu options
+        const canvas = document.querySelector('canvas');
         const startY = canvas.height / 2;
         const optionHeight = 60;
 
+        // Check each option with proper button area (both X and Y)
         for (let i = 0; i < this.options.length; i++) {
             const optionY = startY + i * optionHeight;
-            if (y >= optionY - 20 && y <= optionY + 40) {
+            const buttonTop = optionY - 30; // Same as rendering: startY + i * optionHeight - 30
+            const buttonBottom = optionY + 20; // Allow for text height
+
+            // Button horizontal bounds (same as rendering: canvas.width / 2 - 150, width: 300)
+            const buttonLeft = canvas.width / 2 - 150;
+            const buttonRight = canvas.width / 2 + 150;
+
+            if (x >= buttonLeft && x <= buttonRight && y >= buttonTop && y <= buttonBottom) {
                 this.selectedOption = i;
                 this.selectOption();
                 break;
             }
         }
+    }
+
+    handleClick(event) {
+        // Legacy method - can be removed later
+    }
+
+    handleTouch(event) {
+        // Legacy method - can be removed later
     }
 
     selectOption() {
@@ -90,7 +105,7 @@ export class StartMenu extends GameObject {
 
         // Remove event listeners
         document.removeEventListener('keydown', this.handleKeyPress.bind(this));
-        document.removeEventListener('click', this.handleClick.bind(this));
+        events.off('MOUSE_CLICK', this);
     }
 
     showInstructions() {

@@ -2,6 +2,7 @@ import { events } from '../Events.class.js';
 import { GameObject } from '../GameObject.class.js';
 import { Vector2 } from '../Vector2.class.js';
 import { soundManager } from '../SoundManager.class.js';
+import { mobileUI } from '../MobileUI.class.js';
 
 export class XPUI extends GameObject {
     constructor() {
@@ -15,11 +16,16 @@ export class XPUI extends GameObject {
         // Listen for XP changes
         events.on('XP_CHANGED', this, this.onXPChanged.bind(this));
 
-        // UI properties
-        this.barWidth = 300;
-        this.barHeight = 20;
-        this.barX = 20;
-        this.barY = 30;
+        // UI properties - will be updated dynamically for mobile
+        this.updateUIProperties();
+    }
+
+    updateUIProperties() {
+        const layout = mobileUI.getUILayout();
+        this.barWidth = layout.xpBar.width;
+        this.barHeight = layout.xpBar.height;
+        this.barX = layout.xpBar.position.x;
+        this.barY = layout.xpBar.position.y;
     }
 
     onXPChanged(xpData) {
@@ -35,6 +41,9 @@ export class XPUI extends GameObject {
 
         // Reset transform to draw UI in screen space
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        // Update UI properties for current screen size
+        this.updateUIProperties();
 
         this.drawXPBar(ctx);
         this.drawLevelText(ctx);
@@ -57,41 +66,54 @@ export class XPUI extends GameObject {
 
         // Border
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = mobileUI.isMobile ? 1 : 2;
         ctx.strokeRect(x, y, this.barWidth, this.barHeight);
 
-        // XP Text
+        // XP Text - larger on mobile
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '14px Arial';
+        const xpFontSize = mobileUI.isMobile ? 18 : 14;
+        ctx.font = `bold ${mobileUI.getScaledFontSize(xpFontSize)}px Arial`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${this.currentXP} / ${this.xpToNext} XP`, x + this.barWidth / 2, y + this.barHeight / 2 + 5);
+        const textY = y + this.barHeight / 2 + mobileUI.getScaledFontSize(xpFontSize) / 3;
+        ctx.fillText(`${this.currentXP} / ${this.xpToNext} XP`, x + this.barWidth / 2, textY);
     }
 
     drawLevelText(ctx) {
         ctx.fillStyle = '#FFD700';
-        ctx.font = 'bold 18px Arial';
+        const levelFontSize = mobileUI.isMobile ? 24 : 18;
+        ctx.font = `bold ${mobileUI.getScaledFontSize(levelFontSize)}px Arial`;
         ctx.textAlign = 'left';
-        ctx.fillText(`Level ${this.level}`, this.barX, this.barY - 10);
+        // Position level text above the XP bar with more spacing
+        const levelY = this.barY - mobileUI.getScaledSize(mobileUI.isMobile ? 10 : 8);
+        ctx.fillText(`Level ${this.level}`, this.barX, levelY);
 
-        // Stats text
-        ctx.fillStyle = '#CCCCCC';
-        ctx.font = '12px Arial';
-        ctx.fillText(`Use WASD to move, weapon auto-fires`, this.barX, this.barY + this.barHeight + 60);
-        ctx.fillText(
-            `Press M to ${soundManager.isEnabled ? 'mute' : 'unmute'} sound | ESC to pause`,
-            this.barX,
-            this.barY + this.barHeight + 75
-        );
+        // Stats text - adjust for mobile
+        if (!mobileUI.isSmallScreen()) {
+            ctx.fillStyle = '#CCCCCC';
+            const infoFontSize = mobileUI.isMobile ? 16 : 12;
+            ctx.font = `${mobileUI.getScaledFontSize(infoFontSize)}px Arial`;
 
-        // Show audio interaction prompt if needed
+            const controlText = mobileUI.isMobile
+                ? `Use joystick to move, weapon auto-fires`
+                : `Use WASD to move, weapon auto-fires`;
+
+            ctx.fillText(controlText, this.barX, this.barY + this.barHeight + 60);
+
+            const pauseText = mobileUI.isMobile
+                ? `Press pause button | Touch to enable sound`
+                : `Press M to ${soundManager.isEnabled ? 'mute' : 'unmute'} sound | ESC to pause`;
+
+            ctx.fillText(pauseText, this.barX, this.barY + this.barHeight + 75);
+        }
+
+        // Show audio interaction prompt if needed (prioritize on mobile)
         if (!soundManager.userHasInteracted && soundManager.bgmStartPending) {
             ctx.fillStyle = '#FFD700';
-            ctx.font = 'bold 14px Arial';
-            ctx.fillText(
-                `🎵 Click anywhere or press any key to enable music`,
-                this.barX,
-                this.barY + this.barHeight + 95
-            );
+            ctx.font = `bold ${mobileUI.getScaledFontSize(14)}px Arial`;
+            const audioText = mobileUI.isMobile
+                ? `🎵 Tap to enable music`
+                : `🎵 Click anywhere or press any key to enable music`;
+            ctx.fillText(audioText, this.barX, this.barY + this.barHeight + (mobileUI.isSmallScreen() ? 35 : 95));
         }
     }
 }
