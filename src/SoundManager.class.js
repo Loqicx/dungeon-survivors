@@ -1,126 +1,262 @@
+/**
+ * Sound management system for audio playback and volume control
+ */
 class SoundManager {
+    /**
+     * Creates a sound manager instance
+     */
     constructor() {
-        // Audio files to load - use relative paths for production compatibility
+        this._initializeAudioConfig();
+        this._initializeVolumeSettings();
+        this._initializeUserInteractionState();
+        this._loadAllSounds();
+        this._setupUserInteractionDetection();
+    }
+
+    /**
+     * Initializes audio file configuration
+     * @private
+     */
+    _initializeAudioConfig() {
         this.toLoad = {
             bgm: './sounds/bgm_loop.ogg',
             enemyDie: './sounds/enemy_die.wav',
             shot: './sounds/shot.mp3',
         };
-
-        // Keep all the audio objects
         this.sounds = {};
+    }
+
+    /**
+     * Initializes volume and playback settings
+     * @private
+     */
+    _initializeVolumeSettings() {
         this.isEnabled = true;
         this.masterVolume = 0.5;
         this.musicVolume = 0.3;
         this.sfxVolume = 0.3;
-        this.userHasInteracted = false;
-        this.bgmStartPending = false;
-
-        // Load all audio files
-        this.loadSounds();
-
-        // Setup user interaction detection
-        this.setupUserInteractionDetection();
     }
 
-    loadSounds() {
+    /**
+     * Initializes user interaction tracking state
+     * @private
+     */
+    _initializeUserInteractionState() {
+        this.userHasInteracted = false;
+        this.bgmStartPending = false;
+    }
+
+    /**
+     * Loads all sound files
+     * @private
+     */
+    _loadAllSounds() {
         Object.keys(this.toLoad).forEach((key) => {
-            const audio = new Audio();
-            audio.src = this.toLoad[key];
-            audio.preload = 'auto';
-
-            // Set default properties
-            if (key === 'bgm') {
-                // Use native loop for simplicity and better browser optimization
-                audio.loop = true;
-                audio.volume = this.musicVolume * this.masterVolume;
-                // Better buffering for seamless loops
-                audio.preload = 'auto';
-
-                // Force loading and buffering
-                audio.load();
-
-                // Additional loop optimization
-                audio.addEventListener('loadeddata', () => {
-                    // Ensure the audio is properly buffered
-                    audio.currentTime = 0;
-                });
-            } else {
-                audio.volume = this.sfxVolume * this.masterVolume;
-            }
-
-            this.sounds[key] = {
-                audio: audio,
-                isLoaded: false,
-                isPlaying: false,
-            };
-
-            // Mark as loaded when ready
-            audio.addEventListener('canplaythrough', () => {
-                this.sounds[key].isLoaded = true;
-            });
-
-            // Handle errors
-            audio.addEventListener('error', (e) => {
-                console.warn(`Failed to load sound: ${key}`, e);
-            });
+            this._loadSingleSound(key);
         });
     }
 
-    setupUserInteractionDetection() {
+    /**
+     * Loads a single sound file
+     * @param {string} key - Sound identifier key
+     * @private
+     */
+    _loadSingleSound(key) {
+        const audio = this._createAudioElement(key);
+        this._configureAudioProperties(audio, key);
+        this._setupAudioEventListeners(audio, key);
+
+        this.sounds[key] = {
+            audio: audio,
+            isLoaded: false,
+            isPlaying: false,
+        };
+    }
+
+    /**
+     * Creates audio element for sound
+     * @param {string} key - Sound identifier key
+     * @returns {HTMLAudioElement} Audio element
+     * @private
+     */
+    _createAudioElement(key) {
+        const audio = new Audio();
+        audio.src = this.toLoad[key];
+        audio.preload = 'auto';
+        return audio;
+    }
+
+    /**
+     * Configures audio properties based on sound type
+     * @param {HTMLAudioElement} audio - Audio element
+     * @param {string} key - Sound identifier key
+     * @private
+     */
+    _configureAudioProperties(audio, key) {
+        if (key === 'bgm') {
+            this._configureBGMProperties(audio);
+        } else {
+            this._configureSFXProperties(audio);
+        }
+    }
+
+    /**
+     * Configures background music properties
+     * @param {HTMLAudioElement} audio - Audio element
+     * @private
+     */
+    _configureBGMProperties(audio) {
+        audio.loop = true;
+        audio.volume = this.musicVolume * this.masterVolume;
+        audio.load();
+
+        audio.addEventListener('loadeddata', () => {
+            audio.currentTime = 0;
+        });
+    }
+
+    /**
+     * Configures sound effect properties
+     * @param {HTMLAudioElement} audio - Audio element
+     * @private
+     */
+    _configureSFXProperties(audio) {
+        audio.volume = this.sfxVolume * this.masterVolume;
+    }
+
+    /**
+     * Sets up event listeners for audio element
+     * @param {HTMLAudioElement} audio - Audio element
+     * @param {string} key - Sound identifier key
+     * @private
+     */
+    _setupAudioEventListeners(audio, key) {
+        audio.addEventListener('canplaythrough', () => {
+            this.sounds[key].isLoaded = true;
+        });
+
+        audio.addEventListener('error', (e) => {
+            console.warn(`Failed to load sound: ${key}`, e);
+        });
+    }
+
+    /**
+     * Sets up user interaction detection for audio playback
+     * @private
+     */
+    _setupUserInteractionDetection() {
         const enableAudio = () => {
-            this.userHasInteracted = true;
-
-            // Start BGM if it was requested before user interaction
-            if (this.bgmStartPending) {
-                this.startBGM();
-                this.bgmStartPending = false;
-            }
-
-            // Remove event listeners after first interaction
-            document.removeEventListener('click', enableAudio);
-            document.removeEventListener('keydown', enableAudio);
+            this._handleFirstUserInteraction();
         };
 
         document.addEventListener('click', enableAudio);
         document.addEventListener('keydown', enableAudio);
     }
 
-    // Play a sound effect
+    /**
+     * Handles the first user interaction to enable audio
+     * @private
+     */
+    _handleFirstUserInteraction() {
+        this.userHasInteracted = true;
+
+        if (this.bgmStartPending) {
+            this.startBGM();
+            this.bgmStartPending = false;
+        }
+
+        this._removeInteractionListeners();
+    }
+
+    /**
+     * Removes interaction event listeners after first interaction
+     * @private
+     */
+    _removeInteractionListeners() {
+        const enableAudio = () => this._handleFirstUserInteraction();
+        document.removeEventListener('click', enableAudio);
+        document.removeEventListener('keydown', enableAudio);
+    }
+
+    /**
+     * Plays a sound by key
+     * @param {string} soundKey - Sound identifier
+     * @param {number} [volume=1.0] - Volume multiplier (0.0 - 1.0)
+     */
     play(soundKey, volume = 1.0) {
-        if (!this.isEnabled || !this.sounds[soundKey] || !this.sounds[soundKey].isLoaded) {
-            if (soundKey === 'bgm' && !this.userHasInteracted) {
-                this.bgmStartPending = true;
-            }
+        if (!this._canPlaySound(soundKey)) {
+            this._handlePlaybackFailure(soundKey);
             return;
         }
 
         const sound = this.sounds[soundKey];
 
-        // For sound effects, create a clone to allow overlapping
         if (soundKey !== 'bgm') {
-            const audioClone = sound.audio.cloneNode();
-            audioClone.volume = this.sfxVolume * this.masterVolume * volume;
-            audioClone.play().catch((e) => console.warn('Sound play failed:', e));
+            this._playSoundEffect(sound, volume);
         } else {
-            // For background music, use the original
-            if (!sound.isPlaying) {
-                sound.audio.volume = this.musicVolume * this.masterVolume * volume;
-                sound.audio
-                    .play()
-                    .then(() => {
-                        sound.isPlaying = true;
-                    })
-                    .catch((e) => {
-                        if (!this.userHasInteracted) {
-                            this.bgmStartPending = true;
-                        }
-                    });
-            }
+            this._playBackgroundMusic(sound, volume);
         }
     }
 
-    // Stop a sound
+    /**
+     * Checks if sound can be played
+     * @param {string} soundKey - Sound identifier
+     * @returns {boolean} True if sound can be played
+     * @private
+     */
+    _canPlaySound(soundKey) {
+        return this.isEnabled && this.sounds[soundKey] && this.sounds[soundKey].isLoaded;
+    }
+
+    /**
+     * Handles playback failure scenarios
+     * @param {string} soundKey - Sound identifier
+     * @private
+     */
+    _handlePlaybackFailure(soundKey) {
+        if (soundKey === 'bgm' && !this.userHasInteracted) {
+            this.bgmStartPending = true;
+        }
+    }
+
+    /**
+     * Plays a sound effect with cloning for overlap
+     * @param {Object} sound - Sound object
+     * @param {number} volume - Volume multiplier
+     * @private
+     */
+    _playSoundEffect(sound, volume) {
+        const audioClone = sound.audio.cloneNode();
+        audioClone.volume = this.sfxVolume * this.masterVolume * volume;
+        audioClone.play().catch((e) => console.warn('Sound play failed:', e));
+    }
+
+    /**
+     * Plays background music
+     * @param {Object} sound - Sound object
+     * @param {number} volume - Volume multiplier
+     * @private
+     */
+    _playBackgroundMusic(sound, volume) {
+        if (!sound.isPlaying) {
+            sound.audio.volume = this.musicVolume * this.masterVolume * volume;
+            sound.audio
+                .play()
+                .then(() => {
+                    sound.isPlaying = true;
+                })
+                .catch((e) => {
+                    if (!this.userHasInteracted) {
+                        this.bgmStartPending = true;
+                    }
+                });
+        }
+    }
+
+    /**
+     * Stops a sound by key
+     * @param {string} soundKey - Sound identifier
+     */
     stop(soundKey) {
         if (!this.sounds[soundKey]) return;
 
@@ -130,7 +266,9 @@ class SoundManager {
         sound.isPlaying = false;
     }
 
-    // Start background music
+    /**
+     * Starts background music
+     */
     startBGM() {
         if (!this.userHasInteracted) {
             this.bgmStartPending = true;
@@ -140,35 +278,59 @@ class SoundManager {
         this.play('bgm');
     }
 
-    // Stop background music
+    /**
+     * Stops background music
+     */
     stopBGM() {
         this.stop('bgm');
     }
 
-    // Mute/unmute all sounds
+    /**
+     * Toggles mute state for all sounds
+     */
     toggleMute() {
         this.isEnabled = !this.isEnabled;
 
         if (!this.isEnabled) {
-            // Pause all currently playing sounds
-            Object.keys(this.sounds).forEach((key) => {
-                this.sounds[key].audio.pause();
-            });
+            this._pauseAllSounds();
         } else {
-            // Resume background music if it was playing
-            if (this.sounds.bgm && this.sounds.bgm.isPlaying) {
-                this.sounds.bgm.audio.play().catch((e) => console.warn('BGM resume failed:', e));
-            }
+            this._resumeBackgroundMusic();
         }
     }
 
-    // Set master volume (0.0 - 1.0)
+    /**
+     * Pauses all currently playing sounds
+     * @private
+     */
+    _pauseAllSounds() {
+        Object.keys(this.sounds).forEach((key) => {
+            this.sounds[key].audio.pause();
+        });
+    }
+
+    /**
+     * Resumes background music if it was playing
+     * @private
+     */
+    _resumeBackgroundMusic() {
+        if (this.sounds.bgm && this.sounds.bgm.isPlaying) {
+            this.sounds.bgm.audio.play().catch((e) => console.warn('BGM resume failed:', e));
+        }
+    }
+
+    /**
+     * Sets master volume for all sounds
+     * @param {number} volume - Volume level (0.0 - 1.0)
+     */
     setMasterVolume(volume) {
         this.masterVolume = Math.max(0, Math.min(1, volume));
         this.updateAllVolumes();
     }
 
-    // Set music volume (0.0 - 1.0)
+    /**
+     * Sets music volume
+     * @param {number} volume - Volume level (0.0 - 1.0)
+     */
     setMusicVolume(volume) {
         this.musicVolume = Math.max(0, Math.min(1, volume));
         if (this.sounds.bgm) {
@@ -176,25 +338,41 @@ class SoundManager {
         }
     }
 
-    // Set sound effects volume (0.0 - 1.0)
+    /**
+     * Sets sound effects volume
+     * @param {number} volume - Volume level (0.0 - 1.0)
+     */
     setSFXVolume(volume) {
         this.sfxVolume = Math.max(0, Math.min(1, volume));
-        // Note: Individual SFX volume will be applied on next play
     }
 
-    // Update all volumes
+    /**
+     * Updates all sound volumes based on current settings
+     */
     updateAllVolumes() {
         Object.keys(this.sounds).forEach((key) => {
-            const sound = this.sounds[key];
-            if (key === 'bgm') {
-                sound.audio.volume = this.musicVolume * this.masterVolume;
-            } else {
-                sound.audio.volume = this.sfxVolume * this.masterVolume;
-            }
+            this._updateSoundVolume(key);
         });
     }
 
-    // Get loading status
+    /**
+     * Updates volume for a specific sound
+     * @param {string} key - Sound identifier
+     * @private
+     */
+    _updateSoundVolume(key) {
+        const sound = this.sounds[key];
+        if (key === 'bgm') {
+            sound.audio.volume = this.musicVolume * this.masterVolume;
+        } else {
+            sound.audio.volume = this.sfxVolume * this.masterVolume;
+        }
+    }
+
+    /**
+     * Checks if all sounds are loaded
+     * @returns {boolean} True if all sounds are loaded
+     */
     isAllLoaded() {
         return Object.values(this.sounds).every((sound) => sound.isLoaded);
     }

@@ -2,19 +2,40 @@ import { events } from '../Events.class.js';
 import { GameObject } from '../GameObject.class.js';
 import { Vector2 } from '../Vector2.class.js';
 
+/**
+ * Upgrade menu system for player progression
+ * @extends GameObject
+ */
 export class UpgradeMenu extends GameObject {
+    /**
+     * Creates an upgrade menu instance
+     */
     constructor() {
         super({ position: new Vector2(0, 0) });
 
+        this._initializeMenuState();
+        this._initializeUpgradeDefinitions();
+        this._setupEventListeners();
+        this._setupInputControls();
+    }
+
+    /**
+     * Initializes menu state properties
+     * @private
+     */
+    _initializeMenuState() {
         this.isVisible = false;
         this.upgradeOptions = [];
         this.selectedIndex = 0;
-
-        // Upgrade queue for multiple level-ups
         this.upgradeQueue = [];
         this.isProcessingQueue = false;
+    }
 
-        // Upgrade definitions
+    /**
+     * Defines all available upgrade options
+     * @private
+     */
+    _initializeUpgradeDefinitions() {
         this.allUpgrades = [
             {
                 id: 'damage',
@@ -73,127 +94,228 @@ export class UpgradeMenu extends GameObject {
                 apply: () => events.emit('APPLY_UPGRADE', { type: 'heal', value: 0.4 }),
             },
         ];
+    }
 
-        // Listen for level up events
+    /**
+     * Sets up event listeners for menu operations
+     * @private
+     */
+    _setupEventListeners() {
         events.on('LEVEL_UP', this, this.queueUpgrade.bind(this));
 
-        // Store reference to game loop for pausing
         this.gameLoop = null;
         this.renderCallback = null;
+
         events.on('GAME_LOOP_READY', this, (gameLoop) => {
             this.gameLoop = gameLoop;
         });
+
         events.on('RENDER_CALLBACK_READY', this, (renderCallback) => {
             this.renderCallback = renderCallback;
         });
-
-        // Input controls
-        this.setupKeyboardControls();
-        this.setupMouseControls();
     }
 
-    setupKeyboardControls() {
+    /**
+     * Sets up input controls for menu interaction
+     * @private
+     */
+    _setupInputControls() {
+        this._setupKeyboardControls();
+        this._setupMouseControls();
+    }
+
+    /**
+     * Sets up keyboard input handlers
+     * @private
+     */
+    _setupKeyboardControls() {
         document.addEventListener('keydown', (e) => {
             if (!this.isVisible) return;
-
-            switch (e.code) {
-                case 'Digit1':
-                    this.selectUpgrade(0);
-                    break;
-                case 'Digit2':
-                    this.selectUpgrade(1);
-                    break;
-                case 'Digit3':
-                    this.selectUpgrade(2);
-                    break;
-                case 'ArrowLeft':
-                    this.selectedIndex = Math.max(0, this.selectedIndex - 1);
-                    break;
-                case 'ArrowRight':
-                    this.selectedIndex = Math.min(2, this.selectedIndex + 1);
-                    break;
-                case 'Enter':
-                case 'Space':
-                    this.selectUpgrade(this.selectedIndex);
-                    break;
-            }
+            this._handleKeyboardInput(e);
         });
     }
 
-    setupMouseControls() {
-        // Listen to centralized canvas events instead of document events
+    /**
+     * Handles keyboard input for menu navigation
+     * @param {KeyboardEvent} e - Keyboard event
+     * @private
+     */
+    _handleKeyboardInput(e) {
+        switch (e.code) {
+            case 'Digit1':
+                this.selectUpgrade(0);
+                break;
+            case 'Digit2':
+                this.selectUpgrade(1);
+                break;
+            case 'Digit3':
+                this.selectUpgrade(2);
+                break;
+            case 'ArrowLeft':
+                this.selectedIndex = Math.max(0, this.selectedIndex - 1);
+                break;
+            case 'ArrowRight':
+                this.selectedIndex = Math.min(2, this.selectedIndex + 1);
+                break;
+            case 'Enter':
+            case 'Space':
+                this.selectUpgrade(this.selectedIndex);
+                break;
+        }
+    }
+
+    /**
+     * Sets up mouse input handlers
+     * @private
+     */
+    _setupMouseControls() {
+        this._setupClickHandler();
+        this._setupHoverHandler();
+    }
+
+    /**
+     * Sets up mouse click event handling
+     * @private
+     */
+    _setupClickHandler() {
         events.on('MOUSE_CLICK', this, (clickData) => {
             if (!this.isVisible) return;
 
             const { x, y } = clickData;
-
-            // Check if click is on any upgrade card
             const cardIndex = this.getCardIndexFromMousePosition(x, y);
+
             if (cardIndex !== -1) {
                 this.selectUpgrade(cardIndex);
             }
         });
+    }
 
-        // Mouse move handler for hover effects (keep document listener for smooth hover)
+    /**
+     * Sets up mouse hover effect handling
+     * @private
+     */
+    _setupHoverHandler() {
         document.addEventListener('mousemove', (e) => {
             if (!this.isVisible) return;
-
-            const canvas = document.querySelector('canvas');
-            if (!canvas) return;
-
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const mouseX = (e.clientX - rect.left) * scaleX;
-            const mouseY = (e.clientY - rect.top) * scaleY;
-
-            const cardIndex = this.getCardIndexFromMousePosition(mouseX, mouseY);
-            if (cardIndex !== -1) {
-                this.selectedIndex = cardIndex;
-                canvas.style.cursor = 'pointer';
-            } else {
-                canvas.style.cursor = 'default';
-            }
+            this._handleMouseMove(e);
         });
     }
 
+    /**
+     * Handles mouse movement for hover effects
+     * @param {MouseEvent} e - Mouse event
+     * @private
+     */
+    _handleMouseMove(e) {
+        const canvas = document.querySelector('canvas');
+        if (!canvas) return;
+
+        const { mouseX, mouseY } = this._getScaledMousePosition(e, canvas);
+        const cardIndex = this.getCardIndexFromMousePosition(mouseX, mouseY);
+
+        if (cardIndex !== -1) {
+            this.selectedIndex = cardIndex;
+            canvas.style.cursor = 'pointer';
+        } else {
+            canvas.style.cursor = 'default';
+        }
+    }
+
+    /**
+     * Gets scaled mouse position relative to canvas
+     * @param {MouseEvent} e - Mouse event
+     * @param {HTMLCanvasElement} canvas - Canvas element
+     * @returns {Object} Scaled mouse coordinates
+     * @private
+     */
+    _getScaledMousePosition(e, canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        return {
+            mouseX: (e.clientX - rect.left) * scaleX,
+            mouseY: (e.clientY - rect.top) * scaleY,
+        };
+    }
+
+    /**
+     * Queues an upgrade for processing
+     * @param {Object} levelData - Level up data
+     */
     queueUpgrade(levelData) {
         this.upgradeQueue.push(levelData);
         this.processUpgradeQueue();
     }
 
+    /**
+     * Processes the upgrade queue
+     */
     processUpgradeQueue() {
-        // If already processing or no upgrades in queue, do nothing
-        if (this.isProcessingQueue || this.upgradeQueue.length === 0) {
-            return;
-        }
+        if (this._shouldSkipQueueProcessing()) return;
 
-        // If menu is already visible, wait for current upgrade to finish
-        if (this.isVisible) {
-            return;
-        }
+        this._startQueueProcessing();
+    }
 
-        // Start processing the queue
+    /**
+     * Checks if queue processing should be skipped
+     * @returns {boolean} True if processing should be skipped
+     * @private
+     */
+    _shouldSkipQueueProcessing() {
+        return this.isProcessingQueue || this.upgradeQueue.length === 0 || this.isVisible;
+    }
+
+    /**
+     * Starts processing the upgrade queue
+     * @private
+     */
+    _startQueueProcessing() {
         this.isProcessingQueue = true;
         this.showUpgradeMenu(this.upgradeQueue.shift());
     }
 
+    /**
+     * Shows the upgrade menu with options
+     * @param {Object} levelData - Level up data
+     */
     showUpgradeMenu(levelData) {
+        this._initializeMenuDisplay();
+        this._pauseGame();
+    }
+
+    /**
+     * Initializes menu display properties
+     * @private
+     */
+    _initializeMenuDisplay() {
         this.isVisible = true;
         this.selectedIndex = 0;
-
-        // Select 3 random upgrades
         this.upgradeOptions = this.getRandomUpgrades(3);
+    }
 
-        // Pause the game (both logic and rendering)
+    /**
+     * Pauses the game during upgrade selection
+     * @private
+     */
+    _pauseGame() {
         events.emit('GAME_PAUSE_STATE', true);
     }
 
+    /**
+     * Gets random upgrade options
+     * @param {number} count - Number of upgrades to select
+     * @returns {Array} Array of upgrade options
+     */
     getRandomUpgrades(count) {
         const shuffled = [...this.allUpgrades].sort(() => Math.random() - 0.5);
         return shuffled.slice(0, count);
     }
 
+    /**
+     * Selects an upgrade option
+     * @param {number} index - Index of upgrade to select
+     */
     selectUpgrade(index) {
         if (index < 0 || index >= this.upgradeOptions.length) return;
 
@@ -203,34 +325,78 @@ export class UpgradeMenu extends GameObject {
         this.hideUpgradeMenu();
     }
 
+    /**
+     * Hides the upgrade menu and resumes game
+     */
     hideUpgradeMenu() {
+        this._resetMenuState();
+        this._resetCursor();
+        this._handleQueueCompletion();
+    }
+
+    /**
+     * Resets menu state to hidden
+     * @private
+     */
+    _resetMenuState() {
         this.isVisible = false;
         this.upgradeOptions = [];
+        this.isProcessingQueue = false;
+    }
 
-        // Reset cursor
+    /**
+     * Resets canvas cursor to default
+     * @private
+     */
+    _resetCursor() {
         const canvas = document.querySelector('canvas');
         if (canvas) {
             canvas.style.cursor = 'default';
         }
+    }
 
-        // Check if there are more upgrades in queue
-        this.isProcessingQueue = false;
-
+    /**
+     * Handles completion of upgrade queue processing
+     * @private
+     */
+    _handleQueueCompletion() {
         if (this.upgradeQueue.length > 0) {
-            // Process next upgrade immediately
             setTimeout(() => {
                 this.processUpgradeQueue();
-            }, 100); // Small delay for smooth transition
+            }, 100);
         } else {
-            // No more upgrades, resume the game
             events.emit('GAME_PAUSE_STATE', false);
         }
     }
 
+    /**
+     * Gets card index from mouse position
+     * @param {number} mouseX - Mouse X coordinate
+     * @param {number} mouseY - Mouse Y coordinate
+     * @returns {number} Card index or -1 if none found
+     */
     getCardIndexFromMousePosition(mouseX, mouseY) {
         const canvas = document.querySelector('canvas');
         if (!canvas) return -1;
 
+        const { cardWidth, cardHeight, spacing, startX, startY } = this._getCardDimensions(canvas);
+
+        for (let i = 0; i < 3; i++) {
+            if (this._isMouseOverCard(mouseX, mouseY, i, cardWidth, cardHeight, spacing, startX, startY)) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
+     * Gets card layout dimensions
+     * @param {HTMLCanvasElement} canvas - Canvas element
+     * @returns {Object} Card dimension properties
+     * @private
+     */
+    _getCardDimensions(canvas) {
         const cardWidth = 200;
         const cardHeight = 150;
         const spacing = 20;
@@ -238,103 +404,272 @@ export class UpgradeMenu extends GameObject {
         const startX = (canvas.width - totalWidth) / 2;
         const startY = 180;
 
-        for (let i = 0; i < 3; i++) {
-            const cardX = startX + (cardWidth + spacing) * i;
-            const cardY = startY;
-
-            if (mouseX >= cardX && mouseX <= cardX + cardWidth && mouseY >= cardY && mouseY <= cardY + cardHeight) {
-                return i;
-            }
-        }
-
-        return -1; // No card found
+        return { cardWidth, cardHeight, spacing, startX, startY };
     }
 
+    /**
+     * Checks if mouse is over a specific card
+     * @param {number} mouseX - Mouse X coordinate
+     * @param {number} mouseY - Mouse Y coordinate
+     * @param {number} cardIndex - Index of card to check
+     * @param {number} cardWidth - Width of cards
+     * @param {number} cardHeight - Height of cards
+     * @param {number} spacing - Spacing between cards
+     * @param {number} startX - Starting X position
+     * @param {number} startY - Starting Y position
+     * @returns {boolean} True if mouse is over card
+     * @private
+     */
+    _isMouseOverCard(mouseX, mouseY, cardIndex, cardWidth, cardHeight, spacing, startX, startY) {
+        const cardX = startX + (cardWidth + spacing) * cardIndex;
+        const cardY = startY;
+
+        return mouseX >= cardX && mouseX <= cardX + cardWidth && mouseY >= cardY && mouseY <= cardY + cardHeight;
+    }
+
+    /**
+     * Draws the upgrade menu
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     * @param {number} x - X position (unused in UI)
+     * @param {number} y - Y position (unused in UI)
+     */
     draw(ctx, x, y) {
         if (!this.isVisible) return;
 
-        // Save context and reset transform for UI
+        this._setupScreenSpaceRendering(ctx);
+        this._renderMenuElements(ctx);
+        ctx.restore();
+    }
+
+    /**
+     * Sets up screen space rendering for UI
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _setupScreenSpaceRendering(ctx) {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
 
+    /**
+     * Renders all menu elements
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _renderMenuElements(ctx) {
         this.drawOverlay(ctx);
         this.drawUpgradeCards(ctx);
         this.drawQueueIndicator(ctx);
         this.drawInstructions(ctx);
-
-        ctx.restore();
     }
 
+    /**
+     * Draws menu overlay and title
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     */
     drawOverlay(ctx) {
-        // Semi-transparent background
+        this._drawBackground(ctx);
+        this._drawTitle(ctx);
+        this._drawSubtitle(ctx);
+    }
+
+    /**
+     * Draws semi-transparent background
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _drawBackground(ctx) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
         ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }
 
-        // Title
+    /**
+     * Draws main title
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _drawTitle(ctx) {
         ctx.fillStyle = '#FFD700';
         ctx.font = 'bold 32px Arial';
         ctx.textAlign = 'center';
         ctx.fillText('LEVEL UP!', ctx.canvas.width / 2, 80);
+    }
 
+    /**
+     * Draws subtitle instruction
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _drawSubtitle(ctx) {
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '18px Arial';
         ctx.fillText('Choose an upgrade:', ctx.canvas.width / 2, 120);
     }
 
+    /**
+     * Draws upgrade cards
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     */
     drawUpgradeCards(ctx) {
-        const cardWidth = 200;
-        const cardHeight = 150;
-        const spacing = 20;
-        const totalWidth = cardWidth * 3 + spacing * 2;
-        const startX = (ctx.canvas.width - totalWidth) / 2;
-        const startY = 180;
+        const { cardWidth, cardHeight, spacing, startX, startY } = this._getCardDimensions(ctx.canvas);
 
         this.upgradeOptions.forEach((upgrade, index) => {
             const x = startX + (cardWidth + spacing) * index;
             const y = startY;
 
-            // Card background
-            const isSelected = index === this.selectedIndex;
-            ctx.fillStyle = isSelected ? '#555555' : '#222222';
-            ctx.fillRect(x, y, cardWidth, cardHeight);
-
-            // Card border with glow effect for selected
-            if (isSelected) {
-                ctx.shadowColor = '#FFD700';
-                ctx.shadowBlur = 10;
-                ctx.strokeStyle = '#FFD700';
-                ctx.lineWidth = 4;
-            } else {
-                ctx.shadowBlur = 0;
-                ctx.strokeStyle = '#666666';
-                ctx.lineWidth = 2;
-            }
-            ctx.strokeRect(x, y, cardWidth, cardHeight);
-            ctx.shadowBlur = 0; // Reset shadow
-
-            // Icon
-            ctx.font = '40px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(upgrade.icon, x + cardWidth / 2, y + 50);
-
-            // Name
-            ctx.font = 'bold 16px Arial';
-            ctx.fillStyle = '#FFD700';
-            ctx.fillText(upgrade.name, x + cardWidth / 2, y + 80);
-
-            // Description
-            ctx.font = '12px Arial';
-            ctx.fillStyle = '#CCCCCC';
-            this.wrapText(ctx, upgrade.description, x + cardWidth / 2, y + 100, cardWidth - 20, 14);
-
-            // Hotkey
-            ctx.font = 'bold 14px Arial';
-            ctx.fillStyle = isSelected ? '#FFD700' : '#888888';
-            ctx.fillText(`[${index + 1}]`, x + cardWidth / 2, y + cardHeight - 10);
+            this._drawSingleCard(ctx, upgrade, index, x, y, cardWidth, cardHeight);
         });
     }
 
+    /**
+     * Draws a single upgrade card
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {Object} upgrade - Upgrade data
+     * @param {number} index - Card index
+     * @param {number} x - Card X position
+     * @param {number} y - Card Y position
+     * @param {number} cardWidth - Card width
+     * @param {number} cardHeight - Card height
+     * @private
+     */
+    _drawSingleCard(ctx, upgrade, index, x, y, cardWidth, cardHeight) {
+        const isSelected = index === this.selectedIndex;
+
+        this._drawCardBackground(ctx, x, y, cardWidth, cardHeight, isSelected);
+        this._drawCardBorder(ctx, x, y, cardWidth, cardHeight, isSelected);
+        this._drawCardContent(ctx, upgrade, index, x, y, cardWidth, cardHeight, isSelected);
+    }
+
+    /**
+     * Draws card background
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} cardWidth - Card width
+     * @param {number} cardHeight - Card height
+     * @param {boolean} isSelected - Whether card is selected
+     * @private
+     */
+    _drawCardBackground(ctx, x, y, cardWidth, cardHeight, isSelected) {
+        ctx.fillStyle = isSelected ? '#555555' : '#222222';
+        ctx.fillRect(x, y, cardWidth, cardHeight);
+    }
+
+    /**
+     * Draws card border with selection effects
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} cardWidth - Card width
+     * @param {number} cardHeight - Card height
+     * @param {boolean} isSelected - Whether card is selected
+     * @private
+     */
+    _drawCardBorder(ctx, x, y, cardWidth, cardHeight, isSelected) {
+        if (isSelected) {
+            ctx.shadowColor = '#FFD700';
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 4;
+        } else {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#666666';
+            ctx.lineWidth = 2;
+        }
+
+        ctx.strokeRect(x, y, cardWidth, cardHeight);
+        ctx.shadowBlur = 0;
+    }
+
+    /**
+     * Draws card content (icon, name, description, hotkey)
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {Object} upgrade - Upgrade data
+     * @param {number} index - Card index
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} cardWidth - Card width
+     * @param {number} cardHeight - Card height
+     * @param {boolean} isSelected - Whether card is selected
+     * @private
+     */
+    _drawCardContent(ctx, upgrade, index, x, y, cardWidth, cardHeight, isSelected) {
+        const centerX = x + cardWidth / 2;
+
+        this._drawCardIcon(ctx, upgrade.icon, centerX, y + 50);
+        this._drawCardName(ctx, upgrade.name, centerX, y + 80);
+        this._drawCardDescription(ctx, upgrade.description, centerX, y + 100, cardWidth);
+        this._drawCardHotkey(ctx, index + 1, centerX, y + cardHeight - 10, isSelected);
+    }
+
+    /**
+     * Draws card icon
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} icon - Icon text
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @private
+     */
+    _drawCardIcon(ctx, icon, x, y) {
+        ctx.font = '40px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(icon, x, y);
+    }
+
+    /**
+     * Draws card name
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} name - Upgrade name
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @private
+     */
+    _drawCardName(ctx, name, x, y) {
+        ctx.font = 'bold 16px Arial';
+        ctx.fillStyle = '#FFD700';
+        ctx.fillText(name, x, y);
+    }
+
+    /**
+     * Draws card description with text wrapping
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} description - Upgrade description
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} cardWidth - Card width for wrapping
+     * @private
+     */
+    _drawCardDescription(ctx, description, x, y, cardWidth) {
+        ctx.font = '12px Arial';
+        ctx.fillStyle = '#CCCCCC';
+        this.wrapText(ctx, description, x, y, cardWidth - 20, 14);
+    }
+
+    /**
+     * Draws card hotkey
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {number} keyNumber - Hotkey number
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {boolean} isSelected - Whether card is selected
+     * @private
+     */
+    _drawCardHotkey(ctx, keyNumber, x, y, isSelected) {
+        ctx.font = 'bold 14px Arial';
+        ctx.fillStyle = isSelected ? '#FFD700' : '#888888';
+        ctx.fillText(`[${keyNumber}]`, x, y);
+    }
+
+    /**
+     * Wraps text to fit within specified width
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     * @param {string} text - Text to wrap
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} maxWidth - Maximum width
+     * @param {number} lineHeight - Height between lines
+     */
     wrapText(ctx, text, x, y, maxWidth, lineHeight) {
         const words = text.split(' ');
         let line = '';
@@ -356,6 +691,10 @@ export class UpgradeMenu extends GameObject {
         ctx.fillText(line, x, currentY);
     }
 
+    /**
+     * Draws control instructions
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     */
     drawInstructions(ctx) {
         ctx.fillStyle = '#AAAAAA';
         ctx.font = '14px Arial';
@@ -364,31 +703,60 @@ export class UpgradeMenu extends GameObject {
         const instructions = ['Press 1, 2, or 3 to select an upgrade', 'Use arrow keys + Enter or click with mouse'];
 
         instructions.forEach((instruction, index) => {
-            ctx.fillText(instruction, ctx.canvas.width / 2, ctx.canvas.height - 60 + index * 20);
+            const y = ctx.canvas.height - 60 + index * 20;
+            ctx.fillText(instruction, ctx.canvas.width / 2, y);
         });
     }
 
+    /**
+     * Draws upgrade queue indicator
+     * @param {CanvasRenderingContext2D} ctx - Canvas rendering context
+     */
     drawQueueIndicator(ctx) {
         if (this.upgradeQueue.length === 0) return;
 
-        // Draw queue indicator in top-right corner
+        this._drawQueueText(ctx);
+        this._drawQueueIcons(ctx);
+        this._resetTextAlignment(ctx);
+    }
+
+    /**
+     * Draws queue counter text
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _drawQueueText(ctx) {
         ctx.fillStyle = '#FFD700';
         ctx.font = 'bold 18px Arial';
         ctx.textAlign = 'right';
-        ctx.fillText(
-            `+${this.upgradeQueue.length} more level${this.upgradeQueue.length > 1 ? 's' : ''}`,
-            ctx.canvas.width - 20,
-            30
-        );
 
-        // Draw small icons for each queued upgrade
-        for (let i = 0; i < Math.min(this.upgradeQueue.length, 5); i++) {
+        const levelText = this.upgradeQueue.length > 1 ? 'levels' : 'level';
+        const queueText = `+${this.upgradeQueue.length} more ${levelText}`;
+
+        ctx.fillText(queueText, ctx.canvas.width - 20, 30);
+    }
+
+    /**
+     * Draws queue indicator icons
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _drawQueueIcons(ctx) {
+        const maxIcons = Math.min(this.upgradeQueue.length, 5);
+
+        for (let i = 0; i < maxIcons; i++) {
             ctx.fillStyle = '#FFD700';
             ctx.font = '16px Arial';
             ctx.fillText('⭐', ctx.canvas.width - 40 - i * 20, 55);
         }
+    }
 
-        // Reset text alignment
+    /**
+     * Resets text alignment to center
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @private
+     */
+    _resetTextAlignment(ctx) {
         ctx.textAlign = 'center';
     }
 }

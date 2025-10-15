@@ -1,7 +1,21 @@
+/**
+ * Resource management system for loading and storing game assets
+ */
 class Resources {
+    /**
+     * Creates a resource manager instance
+     */
     constructor() {
-        // Put in everything that needs to be loaded.
-        // Use relative paths that work in both dev and production
+        this._initializeResourcePaths();
+        this._initializeStorage();
+        this._loadAllResources();
+    }
+
+    /**
+     * Initializes resource file paths
+     * @private
+     */
+    _initializeResourcePaths() {
         this.toLoad = {
             ground: './sprites/ground.png',
             playerSpriteSheet: './sprites/character-sheet.png',
@@ -23,22 +37,62 @@ class Resources {
             die3Front: './sprites/Enemy/3/DeathSD.png',
             die3Back: './sprites/Enemy/3/DeathSU.png',
         };
+    }
 
-        // Keep all the images.
+    /**
+     * Initializes image storage
+     * @private
+     */
+    _initializeStorage() {
         this.images = {};
+    }
 
-        // Load all the images.
+    /**
+     * Loads all resources defined in toLoad
+     * @private
+     */
+    _loadAllResources() {
         Object.keys(this.toLoad).forEach((key) => {
-            const img = new Image();
-            img.src = this.toLoad[key];
-            this.images[key] = {
-                image: img,
-                isLoaded: false,
-            };
-            img.onload = () => {
-                this.images[key].isLoaded = true;
-            };
+            this._loadSingleResource(key);
         });
+    }
+
+    /**
+     * Loads a single resource by key
+     * @param {string} key - Resource identifier
+     * @private
+     */
+    _loadSingleResource(key) {
+        const img = new Image();
+        img.src = this.toLoad[key];
+
+        this._createResourceEntry(key, img);
+        this._setupLoadHandler(key, img);
+    }
+
+    /**
+     * Creates resource entry in storage
+     * @param {string} key - Resource identifier
+     * @param {HTMLImageElement} img - Image element
+     * @private
+     */
+    _createResourceEntry(key, img) {
+        this.images[key] = {
+            image: img,
+            isLoaded: false,
+        };
+    }
+
+    /**
+     * Sets up load event handler for image
+     * @param {string} key - Resource identifier
+     * @param {HTMLImageElement} img - Image element
+     * @private
+     */
+    _setupLoadHandler(key, img) {
+        img.onload = () => {
+            this.images[key].isLoaded = true;
+        };
     }
 }
 

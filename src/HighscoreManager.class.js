@@ -1,25 +1,61 @@
-// Highscore Management System
+/**
+ * Highscore management system for tracking and persisting player scores
+ */
 export class HighscoreManager {
+    /**
+     * Creates a highscore manager instance
+     */
     constructor() {
+        this._initializeStorage();
+        this._initializeGameSession();
+    }
+
+    /**
+     * Initializes storage configuration
+     * @private
+     */
+    _initializeStorage() {
         this.storageKey = 'dungeon-survivors-highscore';
+    }
+
+    /**
+     * Initializes current game session tracking
+     * @private
+     */
+    _initializeGameSession() {
         this.currentScore = 0;
         this.startTime = Date.now();
         this.enemiesKilled = 0;
         this.levelReached = 1;
     }
 
-    // Load highscore from localStorage
+    /**
+     * Loads highscore from localStorage
+     * @returns {Object} Highscore data or default values
+     */
     getHighscore() {
         try {
-            const saved = localStorage.getItem(this.storageKey);
-            return saved ? JSON.parse(saved) : this.getDefaultHighscore();
+            return this._loadStoredHighscore();
         } catch (error) {
             console.warn('Error loading highscore:', error);
             return this.getDefaultHighscore();
         }
     }
 
-    // Default highscore structure
+    /**
+     * Loads highscore from storage with fallback
+     * @returns {Object} Parsed highscore data
+     * @private
+     */
+    _loadStoredHighscore() {
+        const saved = localStorage.getItem(this.storageKey);
+        return saved ? JSON.parse(saved) : this.getDefaultHighscore();
+    }
+
+    /**
+     * Gets default highscore structure
+     * @returns {Object} Default highscore data
+     */
     getDefaultHighscore() {
         return {
             score: 0,
@@ -30,7 +66,11 @@ export class HighscoreManager {
         };
     }
 
-    // Save new highscore to localStorage
+    /**
+     * Saves new highscore to localStorage
+     * @param {Object} scoreData - Score data to save
+     * @returns {boolean} True if save was successful
+     */
     saveHighscore(scoreData) {
         try {
             localStorage.setItem(this.storageKey, JSON.stringify(scoreData));
@@ -41,24 +81,51 @@ export class HighscoreManager {
         }
     }
 
-    // Update current game stats
+    /**
+     * Updates current game statistics
+     * @param {number} level - Current player level
+     * @param {number} enemiesKilled - Number of enemies defeated
+     */
     updateStats(level, enemiesKilled) {
         this.levelReached = level;
         this.enemiesKilled = enemiesKilled;
         this.currentScore = this.calculateScore();
     }
 
-    // Calculate score based on various factors
+    /**
+     * Calculates score based on various game factors
+     * @returns {number} Calculated total score
+     */
     calculateScore() {
-        const survivalTime = Math.floor((Date.now() - this.startTime) / 1000); // seconds
+        const survivalTime = this._getSurvivalTime();
+        return this._computeScoreFormula(survivalTime);
+    }
 
-        // Score formula: level * 100 + enemies * 10 + survival time
+    /**
+     * Gets survival time in seconds
+     * @returns {number} Survival time in seconds
+     * @private
+     */
+    _getSurvivalTime() {
+        return Math.floor((Date.now() - this.startTime) / 1000);
+    }
+
+    /**
+     * Computes score using the scoring formula
+     * @param {number} survivalTime - Time survived in seconds
+     * @returns {number} Calculated score
+     * @private
+     */
+    _computeScoreFormula(survivalTime) {
         return this.levelReached * 100 + this.enemiesKilled * 10 + survivalTime;
     }
 
-    // Get current game session data
+    /**
+     * Gets current game session data
+     * @returns {Object} Current session statistics
+     */
     getCurrentSessionData() {
-        const survivalTime = Math.floor((Date.now() - this.startTime) / 1000);
+        const survivalTime = this._getSurvivalTime();
 
         return {
             score: this.calculateScore(),
@@ -69,27 +136,66 @@ export class HighscoreManager {
         };
     }
 
-    // Check if current score is a new highscore
+    /**
+     * Checks if current score is a new highscore
+     * @returns {boolean} True if current score beats highscore
+     */
     isNewHighscore() {
         const currentHighscore = this.getHighscore();
         const currentScore = this.calculateScore();
         return currentScore > currentHighscore.score;
     }
 
-    // Handle game over and potentially save new highscore
+    /**
+     * Handles game over and potentially saves new highscore
+     * @returns {Object} Game over result with highscore status
+     */
     handleGameOver() {
         const currentSession = this.getCurrentSessionData();
         const currentHighscore = this.getHighscore();
 
-        if (currentSession.score > currentHighscore.score) {
-            this.saveHighscore(currentSession);
-            return {
-                isNewHighscore: true,
-                currentSession: currentSession,
-                previousHighscore: currentHighscore,
-            };
+        if (this._isScoreHigherThanCurrent(currentSession, currentHighscore)) {
+            return this._handleNewHighscore(currentSession, currentHighscore);
         }
 
+        return this._handleRegularGameOver(currentSession, currentHighscore);
+    }
+
+    /**
+     * Checks if session score is higher than current highscore
+     * @param {Object} currentSession - Current game session data
+     * @param {Object} currentHighscore - Current highscore data
+     * @returns {boolean} True if session score is higher
+     * @private
+     */
+    _isScoreHigherThanCurrent(currentSession, currentHighscore) {
+        return currentSession.score > currentHighscore.score;
+    }
+
+    /**
+     * Handles new highscore scenario
+     * @param {Object} currentSession - Current game session data
+     * @param {Object} currentHighscore - Previous highscore data
+     * @returns {Object} New highscore result
+     * @private
+     */
+    _handleNewHighscore(currentSession, currentHighscore) {
+        this.saveHighscore(currentSession);
+        return {
+            isNewHighscore: true,
+            currentSession: currentSession,
+            previousHighscore: currentHighscore,
+        };
+    }
+
+    /**
+     * Handles regular game over (no new highscore)
+     * @param {Object} currentSession - Current game session data
+     * @param {Object} currentHighscore - Current highscore data
+     * @returns {Object} Regular game over result
+     * @private
+     */
+    _handleRegularGameOver(currentSession, currentHighscore) {
         return {
             isNewHighscore: false,
             currentSession: currentSession,
@@ -97,15 +203,18 @@ export class HighscoreManager {
         };
     }
 
-    // Reset for new game
+    /**
+     * Resets session for new game
+     */
     resetSession() {
-        this.currentScore = 0;
-        this.startTime = Date.now();
-        this.enemiesKilled = 0;
-        this.levelReached = 1;
+        this._initializeGameSession();
     }
 
-    // Format time for display (MM:SS)
+    /**
+     * Formats time for display in MM:SS format
+     * @param {number} seconds - Time in seconds
+     * @returns {string} Formatted time string
+     */
     formatTime(seconds) {
         const minutes = Math.floor(seconds / 60);
         const remainingSeconds = seconds % 60;

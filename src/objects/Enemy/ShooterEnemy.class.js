@@ -4,17 +4,40 @@ import { Vector2 } from '../../Vector2.class.js';
 import { Projectile } from '../Projectile.class.js';
 import { Sprite } from '../../Sprite.class.js';
 
+/**
+ * Enemy that shoots projectiles at the player
+ * @extends Enemy
+ */
 export class ShooterEnemy extends Enemy {
+    /**
+     * Creates a new shooter enemy
+     * @param {number} x - Initial X position
+     * @param {number} y - Initial Y position
+     * @param {Object} spritesheets - Enemy sprite sheets
+     */
     constructor(x, y, spritesheets) {
         super(x, y, spritesheets);
 
-        // Shooter stats - slower, more health
+        this._initializeShooterStats();
+        this._initializeShootingProperties();
+    }
+
+    /**
+     * Initializes shooter-specific stats
+     * @private
+     */
+    _initializeShooterStats() {
         this.speed = 0.8; // Slower than normal enemy (1.2)
         this.maxHealth = 50; // More health than normal (30)
         this.health = this.maxHealth;
         this.xpValue = 35; // More XP for being tougher
+    }
 
-        // Shooting properties
+    /**
+     * Initializes shooting mechanics
+     * @private
+     */
+    _initializeShootingProperties() {
         this.shootTimer = 0;
         this.shootInterval = 2500; // Shoot every 2.5 seconds
         this.shootRange = 300; // Range to start shooting
@@ -22,22 +45,39 @@ export class ShooterEnemy extends Enemy {
         this.projectileDamage = 15;
     }
 
+    /**
+     * Updates shooter enemy state each frame
+     * @param {number} deltaTime - Time since last frame
+     * @param {Object} root - Root game object
+     */
     stepEntry(deltaTime, root) {
         if (this.isDead || this.isPlayingDeathAnimation) {
             super.stepEntry(deltaTime, root);
             return;
         }
 
-        // Find player if not set
-        if (!this.player && this.parent) {
-            this.player = this.parent.children.find((child) => child.constructor.name === 'Player');
-        }
-
-        // Normal movement
+        this._findPlayerIfNeeded();
         super.stepEntry(deltaTime, root);
-
-        // Shooting behavior
         this.handleShooting(deltaTime);
+    }
+
+    /**
+     * Finds player reference if not set
+     * @private
+     */
+    _findPlayerIfNeeded() {
+        if (!this.player && this.parent) {
+            this.player = this._locatePlayer();
+        }
+    }
+
+    /**
+     * Locates player in parent's children
+     * @returns {Object|undefined} Player object if found
+     * @private
+     */
+    _locatePlayer() {
+        return this.parent.children.find((child) => child.constructor.name === 'Player');
     }
 
     handleShooting(deltaTime) {

@@ -5,29 +5,75 @@ import { soundManager } from '../SoundManager.class.js';
 import { Enemy } from './Enemy/Enemy.class.js';
 import { Projectile } from './Projectile.class.js';
 
+/**
+ * Weapon class handling automatic firing and projectile management
+ * @extends GameObject
+ */
 export class Weapon extends GameObject {
+    /**
+     * Creates a new Weapon instance
+     * @param {Player} player - Player instance that owns this weapon
+     */
     constructor(player) {
         super({ position: new Vector2(0, 0) });
 
+        this._initializeWeaponProperties(player);
+        this._setupEventListeners();
+    }
+
+    /**
+     * Initializes weapon properties with default values
+     * @param {Player} player - Player instance
+     * @private
+     */
+    _initializeWeaponProperties(player) {
         this.player = player;
-        this.fireRate = 1000; // 1 shot per second (in milliseconds)
+        this.fireRate = 1000;
         this.lastFired = 0;
         this.damage = 10;
-        this.range = 300; // Range for target detection
-        this.projectileCount = 1; // Number of projectiles per shot
-        this.projectileSpeed = 200; // Projectile speed
-        this.spread = 0.1; // Spread between projectiles (in radians, ~5.7 degrees)
+        this.range = 300;
+        this.projectileCount = 1;
+        this.projectileSpeed = 200;
+        this.spread = 0.1;
+    }
 
-        // Listen for upgrade events
+    /**
+     * Sets up event listeners for weapon upgrades
+     * @private
+     */
+    _setupEventListeners() {
         events.on('APPLY_UPGRADE', this, this.applyUpgrade.bind(this));
     }
 
+    /**
+     * Finds the nearest enemy within weapon range
+     * @param {GameObject} root - Root scene object containing enemies
+     * @returns {Enemy|null} Nearest enemy or null if none found
+     */
     findNearestEnemy(root) {
-        // Search in the root scene (passed from step method)
         if (!root) return null;
 
-        const enemies = root.children.filter((child) => child instanceof Enemy);
+        const enemies = this._getEnemiesFromScene(root);
+        return this._findClosestEnemy(enemies);
+    }
 
+    /**
+     * Gets all enemy objects from the scene
+     * @param {GameObject} root - Root scene object
+     * @returns {Enemy[]} Array of enemy objects
+     * @private
+     */
+    _getEnemiesFromScene(root) {
+        return root.children.filter((child) => child instanceof Enemy);
+    }
+
+    /**
+     * Finds the closest enemy within range
+     * @param {Enemy[]} enemies - Array of enemies to check
+     * @returns {Enemy|null} Closest enemy or null
+     * @private
+     */
+    _findClosestEnemy(enemies) {
         if (enemies.length === 0) return null;
 
         let nearestEnemy = null;
@@ -44,51 +90,111 @@ export class Weapon extends GameObject {
         return nearestEnemy;
     }
 
+    /**
+     * Checks if weapon can fire based on fire rate
+     * @param {number} currentTime - Current timestamp
+     * @returns {boolean} True if weapon can fire
+     */
     canFire(currentTime) {
         return currentTime - this.lastFired >= this.fireRate;
     }
 
+    /**
+     * Fires projectiles at the specified target
+     * @param {Enemy} target - Target enemy to fire at
+     * @param {GameObject} root - Root scene object to add projectiles to
+     */
     fire(target, root) {
         if (!target || !root) return;
 
-        const playerPos = this.player.position;
+        this._playFireSound();
+        this._createProjectiles(target, root);
+    }
 
-        // Play shooting sound
+    /**
+     * Plays weapon firing sound
+     * @private
+     */
+    _playFireSound() {
         soundManager.play('shot', 0.8);
+    }
 
-        // Fire one or more projectiles
+    /**
+     * Creates and fires projectiles
+     * @param {Enemy} target - Target enemy
+     * @param {GameObject} root - Root scene object
+     * @private
+     */
+    _createProjectiles(target, root) {
+        const playerPos = this.player.position;
+        const baseAngle = this._calculateBaseAngle(target, playerPos);
+
         for (let i = 0; i < this.projectileCount; i++) {
-            // Calculate base direction to target
-            const direction = new Vector2(target.position.x - playerPos.x, target.position.y - playerPos.y);
-            const baseAngle = Math.atan2(direction.y, direction.x);
-
-            // For multiple projectiles: apply spread
-            let finalAngle = baseAngle;
-            if (this.projectileCount > 1) {
-                // Spread between -this.spread and +this.spread
-                const spreadStep = (2 * this.spread) / (this.projectileCount - 1);
-                const spreadOffset = i * spreadStep - this.spread;
-                finalAngle = baseAngle + spreadOffset;
-            }
-
-            // Calculate target position based on final angle
-            const range = 500; // Range for target calculation
-            const targetPos = new Vector2(
-                playerPos.x + Math.cos(finalAngle) * range,
-                playerPos.y + Math.sin(finalAngle) * range
-            );
+            const finalAngle = this._calculateProjectileAngle(baseAngle, i);
+            const targetPos = this._calculateTargetPosition(playerPos, finalAngle);
 
             const projectile = new Projectile(playerPos.x, playerPos.y, targetPos, this.damage, this.projectileSpeed);
 
-            // Add projectile to main scene, not to player
             root.addChild(projectile);
         }
     }
 
+    /**
+     * Calculates base angle to target
+     * @param {Enemy} target - Target enemy
+     * @param {Vector2} playerPos - Player position
+     * @returns {number} Base angle in radians
+     * @private
+     */
+    _calculateBaseAngle(target, playerPos) {
+        const direction = new Vector2(target.position.x - playerPos.x, target.position.y - playerPos.y);
+        return Math.atan2(direction.y, direction.x);
+    }
+
+    /**
+     * Calculates final angle for projectile with spread
+     * @param {number} baseAngle - Base angle to target
+     * @param {number} projectileIndex - Index of current projectile
+     * @returns {number} Final angle with spread applied
+     * @private
+     */
+    _calculateProjectileAngle(baseAngle, projectileIndex) {
+        if (this.projectileCount === 1) return baseAngle;
+
+        const spreadStep = (2 * this.spread) / (this.projectileCount - 1);
+        const spreadOffset = projectileIndex * spreadStep - this.spread;
+        return baseAngle + spreadOffset;
+    }
+
+    /**
+     * Calculates target position for projectile
+     * @param {Vector2} playerPos - Player position
+     * @param {number} angle - Projectile angle
+     * @returns {Vector2} Target position
+     * @private
+     */
+    _calculateTargetPosition(playerPos, angle) {
+        const range = 500;
+        return new Vector2(playerPos.x + Math.cos(angle) * range, playerPos.y + Math.sin(angle) * range);
+    }
+
+    /**
+     * Updates weapon logic each frame
+     * @param {number} deltaTime - Time elapsed since last frame
+     * @param {GameObject} root - Root scene object
+     */
     step(deltaTime, root) {
-        // Don't fire if player is dead
         if (this.player.isDead) return;
 
+        this._attemptToFire(root);
+    }
+
+    /**
+     * Attempts to fire at enemies if conditions are met
+     * @param {GameObject} root - Root scene object
+     * @private
+     */
+    _attemptToFire(root) {
         const currentTime = Date.now();
 
         if (this.canFire(currentTime)) {
@@ -101,7 +207,10 @@ export class Weapon extends GameObject {
         }
     }
 
-    // Handle upgrade events from XP system
+    /**
+     * Applies upgrades to the weapon
+     * @param {Object} upgradeData - Upgrade data with type and value
+     */
     applyUpgrade(upgradeData) {
         switch (upgradeData.type) {
             case 'fireRate':
@@ -120,43 +229,87 @@ export class Weapon extends GameObject {
                 this.upgradeProjectileSpeed(upgradeData.value);
                 break;
             case 'moveSpeed':
-                // Forward to player
-                events.emit('PLAYER_UPGRADE', { type: 'moveSpeed', value: upgradeData.value });
+                this._forwardPlayerUpgrade(upgradeData);
                 break;
             case 'maxHealth':
-                // Forward to health system
-                events.emit('HEALTH_UPGRADE', { type: 'maxHealth', value: upgradeData.value });
-                break;
             case 'heal':
-                // Forward to health system
-                events.emit('HEALTH_UPGRADE', { type: 'heal', value: upgradeData.value });
+                this._forwardHealthUpgrade(upgradeData);
                 break;
         }
     }
 
-    // Upgrade methods for XP system
+    /**
+     * Forwards upgrade to player
+     * @param {Object} upgradeData - Upgrade data
+     * @private
+     */
+    _forwardPlayerUpgrade(upgradeData) {
+        events.emit('PLAYER_UPGRADE', {
+            type: upgradeData.type,
+            value: upgradeData.value,
+        });
+    }
+
+    /**
+     * Forwards upgrade to health system
+     * @param {Object} upgradeData - Upgrade data
+     * @private
+     */
+    _forwardHealthUpgrade(upgradeData) {
+        events.emit('HEALTH_UPGRADE', {
+            type: upgradeData.type,
+            value: upgradeData.value,
+        });
+    }
+
+    /**
+     * Upgrades weapon fire rate (reduces time between shots)
+     * @param {number} improvement - Improvement factor (default: 0.1)
+     */
     upgradeFireRate(improvement = 0.1) {
         this.fireRate = Math.max(200, this.fireRate * (1 - improvement));
     }
 
+    /**
+     * Upgrades weapon damage
+     * @param {number} amount - Damage increase amount (default: 5)
+     */
     upgradeDamage(amount = 5) {
         this.damage += amount;
     }
 
+    /**
+     * Upgrades projectile count and adjusts spread
+     * @param {number} amount - Number of additional projectiles (default: 1)
+     */
     upgradeProjectileCount(amount = 1) {
         this.projectileCount += amount;
+        this._adjustSpreadForProjectileCount(amount);
+    }
 
-        // Increase spread by 10% for each additional projectile
-        // This makes multishot more spread out as you get more projectiles
+    /**
+     * Adjusts spread based on additional projectiles
+     * @param {number} amount - Number of additional projectiles
+     * @private
+     */
+    _adjustSpreadForProjectileCount(amount) {
         for (let i = 0; i < amount; i++) {
             this.spread *= 1.1; // 10% increase per projectile
         }
     }
 
+    /**
+     * Upgrades weapon spread (reduces spread for better accuracy)
+     * @param {number} reduction - Spread reduction factor (default: 0.1)
+     */
     upgradeSpread(reduction = 0.1) {
         this.spread = Math.max(0.05, this.spread * (1 - reduction));
     }
 
+    /**
+     * Upgrades projectile speed
+     * @param {number} amount - Speed increase amount (default: 50)
+     */
     upgradeProjectileSpeed(amount = 50) {
         this.projectileSpeed += amount;
     }
